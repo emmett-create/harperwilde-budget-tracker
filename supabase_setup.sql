@@ -10,11 +10,15 @@
 -- no a8_paid/{client}_paid/shipping split, so every row is Lumanu-eligible
 -- once it has a source ('invoice_email') or attached invoice.
 --
--- NOTE: Lumanu send won't actually work yet even after this table exists —
--- budget-tracker-lumanu-bridge's config.py CLIENTS dict doesn't have a
--- "harperwilde" entry, and that needs Harper Wilde's real Lumanu GL Account
--- name confirmed against Lumanu's live Projects list first (same as every
--- other client's entry there). Not guessed/added here on purpose.
+-- UPDATE 2026-12-14 — "harperwilde" entry added to the bridge's CLIENTS dict
+-- (gl_account "Harper Wilde", confirmed directly against Lumanu's live
+-- Projects list) and invoice_number/invoice_date/invoice_upload_failed added
+-- below — the bridge's /webhook/invoice endpoint writes these for every
+-- client unconditionally (whenever Claude extracts them from the PDF, or
+-- when a PDF upload fails), so a table created without them would 400 the
+-- first real invoice email that comes in. Table had never actually been
+-- created in Supabase until now — the repo/frontend/bridge wiring were all
+-- built ahead of time, but this file was never run.
 
 CREATE TABLE harperwilde_budget_entries (
   id                uuid DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -31,6 +35,9 @@ CREATE TABLE harperwilde_budget_entries (
   billing_id        text,                                      -- Lumanu ID or billing email
   due_date          date,
   po_number         text,
+  invoice_number    text,
+  invoice_date      date,
+  invoice_upload_failed boolean NOT NULL DEFAULT false,         -- set by the bridge if a PDF upload fails; "Attach invoice" clears it
   lumanu_status     text NOT NULL DEFAULT 'not_sent'
     CHECK (lumanu_status IN ('not_sent','needs_approval','approved','pending','issued','canceled')),
   lumanu_payable_id text,                                     -- set once actually sent to Lumanu; prevents double-sends
